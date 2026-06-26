@@ -1,27 +1,16 @@
 {
-  "name": "peripheral-inspector",
-  "displayName": "Peripheral Inspector",
-  "description": "Standalone Peripheral Inspector extension extracted from cortex-debug",
+  "name": "peripheral-view",
+  "displayName": "Peripheral View",
+  "description": "Standalone Peripheral View extension extracted from cortex-debug",
   "version": "1.9.2",
-  "publisher": "eclipse-cdt",
+  "publisher": "telink",
   "author": "marus25",
-  "contributors": [
-    {
-      "name": "Rob Moran",
-      "email": "github@thegecko.org",
-      "url": "https://github.com/thegecko"
-    },
-    {
-      "name": "haneefdm"
-    }
-  ],
   "license": "MIT",
   "main": "dist/desktop/extension.js",
   "browser": "dist/browser/extension.js",
   "types": "dist/desktop/extension.d.ts",
-  "repository": "https://github.com/eclipse-cdt-cloud/vscode-peripheral-inspector",
-  "qna": "https://github.com/eclipse-cdt-cloud/vscode-peripheral-inspector/issues",
-  "icon": "media/cdtcloud.png",
+  "repository": "https://github.com/wang723-stack/tlk-vscode-peripheral-view.git",
+  "icon": "media/Telink_Logo.png",
   "engines": {
     "vscode": "^1.63.2"
   },

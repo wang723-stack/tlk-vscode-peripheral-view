@@ -120,10 +120,23 @@ export class PeripheralRegisterNode extends ClusterOrRegisterBaseNode {
             return false;
         }
 
-        const success = await MemUtils.writeMemory(vscode.debug.activeDebugSession, this.parent.getAddress(this.offset), value, this.size);
+        const success = await MemUtils.writeMemory(
+            vscode.debug.activeDebugSession,
+            this.parent.getAddress(this.offset),
+            value,
+            this.size
+        );
+
         if (success) {
+            const peripheral = this.getPeripheral();
+
+            if (peripheral instanceof PeripheralNode) {
+                peripheral.notifyRegisterWritten(this, value);
+            }
+
             await this.parent.updateData();
         }
+
         return success;
     }
 

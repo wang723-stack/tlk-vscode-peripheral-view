@@ -138,18 +138,108 @@ export class PeripheralNode extends PeripheralBaseNode {
         }
     }
 
+    private skipBaseRefreshUntilXipEnabled = false;
+
     protected readMemory(): Promise<Error[]> | [] {
         this.previousValue = this.currentValue;
-
         if (!this.currentValue) {
-            this.currentValue = new Array<number>(this.totalLength);
+            this.currentValue = new Array(this.totalLength);
         }
 
         if (this.session) {
-            return MemUtils.readMemoryChunks(this.session, this.baseAddress, this.addrRanges, this.currentValue);
+            const ranges = this.getReadRangesForCurrentState();
+            return MemUtils.readMemoryChunks(this.session, this.baseAddress, ranges, this.currentValue);
         } else {
             return [];
         }
+    }
+
+    private getReadRangesForCurrentState(): AddrRange[] {
+        if (!this.skipBaseRefreshUntilXipEnabled) {
+            return this.addrRanges;
+        }
+
+        /*
+         * For LSPI / GSPI / MSPI:
+         * When xip_enable is cleared, avoid refreshing from peripheral base.
+         *
+         * Example:
+         *   original: base + 0x00, length 46
+         *   new:      base + 0x04, length 42
+         */
+        return this.trimReadRangesBefore(this.baseAddress + 0x04);
+    }
+
+    private trimReadRangesBefore(minAddress: number): AddrRange[] {
+        const ranges: AddrRange[] = [];
+
+        for (const range of this.addrRanges) {
+            const start = range.base;
+            const end = range.base + range.length;
+
+            if (end <= minAddress) {
+                continue;
+            }
+
+            if (start < minAddress) {
+                ranges.push(new AddrRange(minAddress, end - minAddress));
+            } else {
+                ranges.push(range);
+            }
+        }
+
+        return ranges;
+    }
+
+    public notifyRegisterWritten(register: PeripheralRegisterNode, value: number): void {
+        if (!this.isSpiXipPeripheral()) {
+            return;
+        }
+
+        if (!this.isXipEnableRegister(register)) {
+            return;
+        }
+
+        const xipEnable = ((value >>> 3) & 0x1) !== 0;
+
+        this.skipBaseRefreshUntilXipEnabled = !xipEnable;
+    }
+
+    private isSpiXipPeripheral(): boolean {
+        const name = this.name.toUpperCase();
+
+        return (
+            name === 'LSPI' ||
+            name === 'GSPI' ||
+            name === 'MSPI' ||
+            name.startsWith('LSPI') ||
+            name.startsWith('GSPI') ||
+            name.startsWith('MSPI')
+        );
+    }
+
+    private isXipEnableRegister(register: PeripheralRegisterNode): boolean {
+        const hasXipEnableField = register.getChildren().some((field) =>
+            field.name.toLowerCase() === 'xip_enable' &&
+            field.offset === 3 &&
+            field.width === 1
+        );
+
+        if (hasXipEnableField) {
+            return true;
+        }
+
+        /*
+         * Fallback:
+         * If the SVD field name is missing or changed, still recognize CTRL4.
+         */
+        const registerName = register.name.toUpperCase();
+
+        return (
+            registerName === 'CTRL4' ||
+            registerName.endsWith('_CTRL4') ||
+            registerName.endsWith('CTRL4')
+        );
     }
 
     public collectRanges(): void {
